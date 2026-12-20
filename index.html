@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Bingo Arena — 75-ball virtual BIRR Bingo web app with Telegram Mini App support.">
+<title>Bingo Arena</title>
+
+<!-- Telegram Mini Apps -->
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+
+<!-- Supabase -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<!-- External CSS (3 parts) -->
+<link rel="stylesheet" href="style-base.css">
+<link rel="stylesheet" href="style-arena.css">
+<link rel="stylesheet" href="style-modals-responsive.css">
+</head>
+
+<body>
+
+<div class="app">
+<header>
+ <div class="brand">
+  <div class="logo">B</div>
+  <div>
+   <h1>BINGO</h1>
+   <small>75 BALL · VIRTUAL BIRR</small>
+  </div>
+ </div>
+
+ <div class="account-info">
+  <div class="user-name" id="userName">Guest</div>
+
+  <div class="ref-badge" id="headerRefDisplay">
+   <small>ID</small>
+   <strong id="headerRefNumber">NONE</strong>
+  </div>
+
+  <div class="balance">
+   <small>YOUR BALANCE</small>
+   <strong id="balanceDisplay">0 BIRR</strong>
+  </div>
+
+  <button type="button" class="btn" onclick="openTheme()">THEME</button>
+  <button type="button" class="btn" onclick="openAccount()">Account</button>
+ </div>
+</header>
+
+<div class="stats">
+ <div class="stat">
+  <small>GAME</small>
+  <strong id="gameNumber">1</strong>
+ </div>
+
+ <div class="stat">
+  <small>YOUR CARDS</small>
+  <strong id="myCardCount">0 / 3</strong>
+ </div>
+
+ <div class="stat">
+  <small id="payoutStatLabel">EST. PAYOUT</small>
+  <strong id="payoutDisplay">0 BIRR</strong>
+ </div>
+</div>
+
+<div class="notice hidden" id="arenaNotice" role="status" aria-live="polite"></div>
+
+<div class="main">
+
+<section class="left">
+
+ <div class="panel">
+  <div class="panel-title">
+   <h2>SELECT YOUR CARDS</h2>
+   <span class="muted" id="cardLimitLabel">Max 3 / game</span>
+  </div>
+
+  <div class="controls">
+   <input id="cardInput" type="number" min="1" max="600" placeholder="1–600" onkeydown="if(event.key==='Enter')addCard()">
+   <button type="button" class="btn green" onclick="addCard()">ADD</button>
+   <button type="button" class="btn" onclick="removeLastCard()">UNDO</button>
+   <button type="button" class="btn" onclick="openCardViewer()">VIEW</button>
+  </div>
+ </div>
+
+ <div class="panel drawn-panel">
+  <div class="panel-title">
+   <h2>DRAWN NUMBERS</h2>
+   <span class="muted" id="drawCount">0 / 45</span>
+  </div>
+
+  <div class="drawn-area">
+   <h3>IN ORDER</h3>
+   <div class="drawn" id="drawnNumbers" aria-live="polite">
+    <span class="muted">Numbers will appear here.</span>
+   </div>
+  </div>
+ </div>
+
+ <div class="panel board-panel">
+  <div class="panel-title">
+   <h2>CARD BOARD</h2>
+   <span class="muted" id="boardStatus">600 available</span>
+  </div>
+
+  <div class="board-scroll">
+   <div class="board" id="board"></div>
+  </div>
+
+  <div class="board-legend">
+   <span><i class="legend-dot" style="background:#36d69a"></i>Yours</span>
+   <span><i class="legend-dot" style="background:#f6c453"></i>Others</span>
+   <span><i class="legend-dot" style="background:#526078"></i>Taken</span>
+  </div>
+ </div>
+
+</section>
+
+<section class="right">
+
+ <div class="panel draw-panel">
+  <div class="panel-title">
+   <h2>LIVE GAME</h2>
+   <span class="status" id="gameStatus" aria-live="polite">WAITING</span>
+  </div>
+
+  <div class="count-area">
+   <div>
+    <div class="count-label" id="countLabel">NEXT GAME IN</div>
+    <div class="countdown" id="countdown" aria-live="off">45</div>
+   </div>
+
+   <div style="text-align:right">
+    <div class="count-label">DRAWN</div>
+    <strong id="drawCountMirror" style="font-size:13px">0 / 45</strong>
+   </div>
+  </div>
+
+  <div class="current-number">
+   <div class="current-ball" id="currentBall">--</div>
+   <div>
+    <small>LAST BALL</small>
+    <strong id="currentLabel" aria-live="polite">Waiting</strong>
+   </div>
+  </div>
+
+  <div style="margin-top:4px;display:flex;gap:4px;flex-wrap:wrap">
+   <button type="button" class="btn" onclick="showPreviousGame()">PREV GAME</button>
+   <button type="button" class="btn" onclick="showHistory()">HISTORY</button>
+   <button type="button" class="btn" id="soundButton" onclick="toggleSound()">SOUND: ON</button>
+  </div>
+ </div>
+
+ <div class="panel my-panel">
+  <div class="panel-title">
+   <h2>MY CARDS</h2>
+
+   <div class="card-panel-actions">
+    <span class="muted" id="betTotal">Bet: 0 BIRR</span>
+    <button type="button" class="bet-info-button" onclick="openBettingInfo()">INFO</button>
+   </div>
+  </div>
+
+  <div class="my-cards" id="myCards">
+   <div class="empty">Choose a card to join.</div>
+  </div>
+ </div>
+
+</section>
+</div>
+
+<div class="footer">
+ Bingo Arena · Virtual BIRR only
+</div>
+</div>
+
+<!-- CARD VIEWER MODAL -->
+<div class="modal-bg" id="cardViewModal" role="dialog" aria-modal="true" aria-labelledby="cardViewerTitle">
+<div class="modal">
+
+<h2 id="cardViewerTitle">CARD INSPECTOR</h2>
+<p>Inspect any card from 1 to 600 and see currently matched numbers.</p>
+
+<div class="controls" style="margin-bottom:8px">
+ <button type="button" class="btn" onclick="stepViewCard(-1)">◀ PREV</button>
+ <input id="viewCardNumberInput" type="number" min="1" max="600" value="1" oninput="renderCardViewer()">
+ <select id="viewCardSelect" onchange="syncViewCardFromSelect()"></select>
+ <button type="button" class="btn" onclick="stepViewCard(1)">NEXT ▶</button>
+</div>
+
+<div id="cardViewPreview" class="winning-card-wrap"></div>
+<p id="cardViewStatus"></p>
+
+<div class="modal-actions">
+ <button type="button" class="btn green" id="viewCardAddBtn" onclick="addViewedCard()">ADD THIS CARD</button>
+ <button type="button" class="btn" onclick="closeModal('cardViewModal')">CLOSE</button>
+</div>
+
+</div>
+</div>
+
+<!-- THEME MODAL -->
+<div class="modal-bg" id="themeModal" role="dialog" aria-modal="true" aria-labelledby="themeModalTitle">
+<div class="modal">
+
+<h2 id="themeModalTitle">RGB THEME CUSTOMIZATION</h2>
+<p>Move the sliders or drag the spectrum bar to customize your Bingo Arena background color.</p>
+
+<div class="rgb-preview" id="themePreview">LIVE PREVIEW</div>
+
+<div class="rgb-spectrum-bar" id="rgbSpectrumBar" role="slider" aria-label="Color spectrum" tabindex="0">
+ <div class="rgb-spectrum-thumb" id="rgbSpectrumThumb"></div>
+</div>
+
+<p id="rgbValue" style="text-align:center;font-weight:800">RGB (54, 214, 154)</p>
+
+<div class="rgb-label">
+ <label for="redSlider">RED</label>
+ <strong id="redValue">54</strong>
+</div>
+<input class="rgb-range" id="redSlider" type="range" min="0" max="255" value="54" oninput="updateThemePreview()">
+
+<div class="rgb-label">
+ <label for="greenSlider">GREEN</label>
+ <strong id="greenValue">214</strong>
+</div>
+<input class="rgb-range" id="greenSlider" type="range" min="0" max="255" value="214" oninput="updateThemePreview()">
+
+<div class="rgb-label">
+ <label for="blueSlider">BLUE</label>
+ <strong id="blueValue">154</strong>
+</div>
+<input class="rgb-range" id="blueSlider" type="range" min="0" max="255" value="154" oninput="updateThemePreview()">
+
+<p class="theme-help">Your selected background color is saved on this device in localStorage.</p>
+
+<div class="modal-actions">
+ <button type="button" class="btn green" onclick="saveTheme()">APPLY THEME</button>
+ <button type="button" class="btn" onclick="resetTheme()">RESET</button>
+ <button type="button" class="btn" onclick="closeModal('themeModal')">CLOSE</button>
+</div>
+
+</div>
+</div>
+
+<!-- NEW ACCOUNT REFERRAL MODAL -->
+<div class="modal-bg" id="referralPromptModal" role="dialog" aria-modal="true" aria-labelledby="referralPromptTitle">
+<div class="modal">
+
+<h2 id="referralPromptTitle">WELCOME TO BINGO ARENA!</h2>
+<p>Enter a friend's Telegram Player ID to link a referral bonus (+30 BIRR after 5 games), or skip to start playing right away.</p>
+
+<label for="newAccountReferralInput">Referrer Player ID (Optional)</label>
+<input id="newAccountReferralInput" placeholder="e.g. TG-123456789" onkeydown="if(event.key==='Enter')confirmNewAccountReferral(false)">
+
+<div class="message" id="referralPromptMessage" aria-live="polite"></div>
+
+<div class="modal-actions">
+ <button type="button" class="btn green" id="applyReferralBtn" onclick="confirmNewAccountReferral(false)">APPLY &amp; START</button>
+ <button type="button" class="btn" id="skipReferralBtn" onclick="confirmNewAccountReferral(true)">SKIP &amp; START</button>
+ <button type="button" class="btn" onclick="cancelReferralOnboarding()">CANCEL</button>
+</div>
+
+</div>
+</div>
+
+<!-- ACCOUNT MODAL -->
+<div class="modal-bg" id="accountModal" role="dialog" aria-modal="true" aria-labelledby="accountTitle">
+<div class="modal account-modal">
+ <button type="button" class="modal-close-floating" aria-label="Close account modal" onclick="closeModal('accountModal')">&times;</button>
+
+ <h2 id="accountTitle">Your Account</h2>
+ <p id="accountSubtitle">Linked automatically via your Telegram account.</p>
+
+ <div class="message" id="accountMessage" aria-live="polite"></div>
+
+ <div id="loggedInActions" class="hidden">
+
+  <div class="request-card">
+   <h4>MY TELEGRAM PLAYER ID</h4>
+   <p>Your unique ID: <strong class="positive" id="myUniqueId">-</strong></p>
+   <p class="muted" style="margin:0">Share this ID with new players. When they join with it and play 5 games, you earn +30 BIRR bonus!</p>
+  </div>
+
+  <div class="request-card">
+   <h4>MY WALLET</h4>
+   <p>Current balance: <strong class="positive" id="walletBalance">0 BIRR</strong></p>
+   <p>Reserved withdrawals: <strong id="reservedBalance">0 BIRR</strong></p>
+   <p>Available balance: <strong id="availableBalance">0 BIRR</strong></p>
+   <p>Total wagered: <strong id="totalBetStat">0 BIRR</strong> · Max opponents: <strong id="maxOpponentsStat">30</strong></p>
+   <p>24h active status: <strong id="activeUserStatus">INACTIVE (0/5 games)</strong></p>
+
+   <div class="modal-actions">
+    <button type="button" class="btn green" onclick="openMoneyRequest('deposit')">＋ DEPOSIT</button>
+    <button type="button" class="btn gold" onclick="openMoneyRequest('withdraw')">－ WITHDRAW</button>
+   </div>
+  </div>
+
+  <h3 style="font-size:11px;margin-top:14px">MY REQUEST HISTORY</h3>
+  <div id="myRequestHistory"></div>
+
+  <h3 style="font-size:11px;margin-top:14px">ACCOUNT TRANSACTIONS</h3>
+  <div id="myAccountTransactions"></div>
+
+  <p id="accountDetails"></p>
+
+  <div class="request-card" id="deletionRequestCard">
+   <h4>DELETE ACCOUNT</h4>
+   <p class="muted" style="margin:0 0 6px">Requires admin password confirmation. Deleting recreates a fresh account on next Telegram launch.</p>
+   <button type="button" class="btn red" id="requestAccountDeleteBtn" onclick="openDeleteAccountConfirm()">DELETE ACCOUNT</button>
+  </div>
+
+ </div>
+
+</div>
+</div>
+
+<!-- ADMIN PASSWORD DELETE CONFIRMATION MODAL -->
+<div class="modal-bg" id="deleteConfirmModal" role="dialog" aria-modal="true" aria-labelledby="deleteConfirmTitle">
+<div class="modal">
+
+<h2 id="deleteConfirmTitle">CONFIRM ACCOUNT DELETION</h2>
+<p>Enter the admin password to permanently delete this account from Supabase.</p>
+
+<label for="adminDeletePasswordInput">Admin Password</label>
+<input id="adminDeletePasswordInput" type="password" autocomplete="current-password" placeholder="Enter admin password">
+
+<div class="message" id="deleteConfirmMessage" aria-live="polite"></div>
+
+<div class="modal-actions">
+ <button type="button" class="btn red" id="confirmDeleteAccountBtn" onclick="confirmDeleteAccountWithAdmin()">CONFIRM DELETE</button>
+ <button type="button" class="btn" onclick="closeModal('deleteConfirmModal')">CANCEL</button>
+</div>
+
+</div>
+</div>
+
+<!-- MONEY REQUEST MODAL -->
+<div class="modal-bg" id="moneyRequestModal" role="dialog" aria-modal="true" aria-labelledby="moneyRequestTitle">
+<div class="modal">
+
+<h2 id="moneyRequestTitle">Deposit request</h2>
+<p id="moneyRequestDescription">Submit a request for approval.</p>
+
+<label id="moneyRequestAmountLabel" for="moneyRequestAmount">Amount (BIRR)</label>
+<input id="moneyRequestAmount" type="number" min="1" step="1" placeholder="Enter amount">
+
+<label id="moneyRequestDetailLabel" for="moneyRequestNote">Transaction Number</label>
+<input id="moneyRequestNote" maxlength="100" placeholder="Enter reference number">
+
+<div class="message" id="moneyRequestMessage" aria-live="polite"></div>
+
+<div class="modal-actions">
+ <button type="button" class="btn green" id="submitMoneyRequestButton" onclick="submitMoneyRequest()">SUBMIT REQUEST</button>
+ <button type="button" class="btn" onclick="closeModal('moneyRequestModal')">CANCEL</button>
+</div>
+
+</div>
+</div>
+
+<!-- WINNER AND HISTORY MODALS -->
+<div class="modal-bg" id="winnerModal" role="dialog" aria-modal="true" aria-labelledby="winnerModalTitle">
+<div class="modal winner-modal">
+
+<h2 id="winnerModalTitle">GAME FINISHED</h2>
+<div id="winnerDetails"></div>
+
+<div class="modal-actions">
+ <button type="button" class="btn green" onclick="clearWinnerModalAutoClose(); closeModal('winnerModal')">CONTINUE</button>
+</div>
+
+</div>
+</div>
+
+<div class="modal-bg" id="historyModal" role="dialog" aria-modal="true" aria-labelledby="historyModalTitle">
+<div class="modal">
+
+<h2 id="historyModalTitle">GAME HISTORY</h2>
+<div id="historyDetails" class="history-list"></div>
+
+<div class="modal-actions">
+ <button type="button" class="btn green" onclick="closeModal('historyModal')">CLOSE</button>
+</div>
+
+</div>
+</div>
+
+<script src="game-state-core.js"></script>
+<script src="game-state-wallet-theme.js"></script>
+<script src="account-and-wallet.js"></script>
+<script src="bingo-engine-cards.js"></script>
+<script src="bingo-engine-room.js"></script>
+<script src="admin-and-init.js"></script>
+
+</body>
+</html>
